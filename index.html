@@ -1,0 +1,214 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>3D 星球导航菜单 · 修正版</title>
+<style>
+    body {
+        margin: 0;
+       background: #000 url("images/3a553818f43ef33e47a16d5dcb93025a.jpg") no-repeat center center;
+       background-size: cover;
+        overflow: hidden;
+        font-family: "Arial", sans-serif;
+    }
+
+    /* 整体 3D 场景 */
+    .scene {
+        width: 100vw;
+        height: 100vh;
+        position: relative;
+        perspective: 1200px;
+        overflow: hidden;
+    }
+
+    /* 中心球 */
+    .center {
+        position: absolute;
+        top: 50%;
+        left: 50%;
+        width: 160px;
+        height: 160px;
+        transform: translate(-50%, -50%);
+        border-radius: 50%;
+        background: radial-gradient(circle, #3e00ff, #120038 70%);
+        box-shadow: 0 0 25px #7b2bff, 0 0 60px #7b2bff;
+        display: flex;
+        justify-content: center;
+        align-items: center;
+        color: white;
+        font-size: 22px;
+        letter-spacing: 2px;
+        font-weight: bold;
+        border: 3px solid rgba(255, 255, 255, 0.25);
+        text-shadow: 0 0 12px white;
+        z-index: 5;
+    }
+
+  /* 轨道容器（只负责绕中心转动） */
+  .orbit {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      top: 50%;
+      left: 50%;
+      transform-style: preserve-3d;
+      animation: orbitSpin 16s linear infinite;
+  }
+
+    @keyframes orbitSpin {
+        from { transform: translateZ(0) rotateY(0deg); }
+        to   { transform: translateZ(0) rotateY(360deg); }
+    }
+
+    /* 小球本体 */
+    .planet {
+        position: absolute;
+        width: 110px;
+        height: 110px;
+        border-radius: 50%;
+        background: var(--color);
+        border: 2px solid rgba(255,255,255,0.6);
+        box-shadow: 0 0 20px var(--color), 0 0 40px var(--color);
+        transform-style: preserve-3d;
+        cursor: pointer;
+    }
+
+    /* 小球的 3D 文字：正面 + 背面 */
+    .label {
+        position: absolute;
+        width: 100%;
+        text-align: center;
+        left: 0;
+        font-size: 18px;
+        color: white;
+        text-shadow: 0 0 8px white;
+        font-weight: bold;
+        pointer-events: none;
+    }
+
+    .front {
+        transform: translateZ(70px);
+    }
+
+    .back {
+        transform: rotateY(180deg) translateZ(70px);
+    }
+
+    /* hover 更灵敏 */
+    .planet:hover {
+        transform: scale(1.16);
+        box-shadow: 0 0 30px white, 0 0 60px var(--color);
+        z-index: 10;
+    }
+
+    /* 小小球 */
+    .sub-planet {
+        position: absolute;
+        width: 70px;
+        height: 70px;
+        border-radius: 50%;
+        background: var(--color);
+        box-shadow: 0 0 15px var(--color), 0 0 35px var(--color);
+        border: 2px solid rgba(255,255,255,0.7);
+        display: flex;
+        justify-content: center;
+        align-items: center;
+        transform-style: preserve-3d;
+    }
+
+    /* 小小球文字 */
+    .sub-label {
+        position: absolute;
+        transform: translateZ(45px);
+        font-size: 15px;
+        color: white;
+        pointer-events: none;
+        text-shadow: 0 0 8px white;
+    }
+</style>
+</head>
+<body>
+<div class="scene">
+    <div class="center">游戏分类</div>
+    <div class="orbit" id="orbit"></div>
+</div>
+
+<script>
+/*************** 小球数据 ***************/
+const categories = [
+    { name: "动作", color: "#ff2b6e", games: ["战神", "鬼泣5", "只狼"] },
+    { name: "射击", color: "#3bb5ff", games: ["APEX", "守望先锋", "COD"] },
+    { name: "RPG", color: "#a55bff", games: ["赛博朋克", "原神", "巫师3"] },
+    { name: "体育", color: "#00ffa6", games: ["FIFA23", "NBA2K", "实况"] },
+    { name: "策略", color: "#ffae00", games: ["文明6", "红警2", "星际2"] },
+    { name: "音乐节奏", color: "#ff55ff", games: ["Cytus", "MuseDash", "节奏光剑"] }
+];
+
+const orbit = document.getElementById("orbit");
+const radius = 300;
+
+/*************** 生成小球 ***************/
+categories.forEach((cat, i) => {
+    const planet = document.createElement("div");
+    planet.className = "planet";
+    planet.style.setProperty("--color", cat.color);
+
+    // 坐标：环绕中心的固定位置
+    const angle = (i / categories.length) * Math.PI * 2;
+    const x = Math.cos(angle) * radius;
+    const y = Math.sin(angle) * radius;
+    planet.style.transform = `translateX(${x}px) translateY(${y}px)`;
+
+    // 文字前后各一份
+    const front = document.createElement("div");
+    front.className = "label front";
+    front.innerHTML = cat.name;
+
+    const back = document.createElement("div");
+    back.className = "label back";
+    back.innerHTML = cat.name;
+
+    planet.appendChild(front);
+    planet.appendChild(back);
+
+    // 创建小小球
+    planet.addEventListener("mouseenter", () => {
+        createSubPlanets(planet, cat);
+    });
+
+    orbit.appendChild(planet);
+});
+
+/*************** 小小球生成 ***************/
+function createSubPlanets(parent, cat) {
+    removeOldSubPlanets();
+
+    const subRadius = 140;
+
+    cat.games.forEach((game, i) => {
+        const sp = document.createElement("div");
+        sp.className = "sub-planet";
+        sp.style.setProperty("--color", cat.color);
+
+        const text = document.createElement("div");
+        text.className = "sub-label";
+        text.innerHTML = game;
+        sp.appendChild(text);
+
+        const angle = (i / cat.games.length) * Math.PI * 2;
+        const x = Math.cos(angle) * subRadius;
+        const y = Math.sin(angle) * subRadius;
+        sp.style.transform = `translateX(${x}px) translateY(${y}px)`;
+
+        parent.appendChild(sp);
+    });
+}
+
+/*************** 删除旧小小球 ***************/
+function removeOldSubPlanets() {
+    document.querySelectorAll(".sub-planet").forEach(p => p.remove());
+}
+</script>
+
+</body>
+</html>
